@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>KAGEBLADE — Rise From the Shadows</title>
+    <link rel="icon" type="image/png" href="./images/kageblade-logo.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Outfit:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="app">
+      <div id="canvas-mount" aria-label="3D Arena Viewport"></div>
+      <div id="shadow-flash" aria-hidden="true"></div>
+
+      <!-- CINEMATIC 6-WARRIOR BLOOD-MOON KEY ART LANDING SPLASH SCREEN -->
+      <section id="splash-screen" class="screen-layer splash-screen" aria-label="KAGEBLADE Title Screen">
+        <img
+          src="./images/kageblade-roster-keyart.jpg"
+          alt="KAGEBLADE warriors Yuki, Kage, Akane, Kuro, Raijin, and Kenshin standing beneath the blood moon"
+          class="splash-bg-art"
+        />
+        <div class="splash-vignette" aria-hidden="true"></div>
+        <div class="splash-actions-bar">
+          <h1 class="visually-hidden">KAGEBLADE — Rise From the Shadows</h1>
+          <div class="splash-logo-lockup">
+            <img
+              src="./images/kageblade-logo.png"
+              alt="KAGEBLADE"
+              class="splash-hero-logo"
+            />
+            <div class="splash-subtitle">
+              <span class="sub-slash left" aria-hidden="true"></span>
+              <span>RISE FROM THE SHADOWS</span>
+              <span class="sub-slash right" aria-hidden="true"></span>
+            </div>
+          </div>
+          <div class="splash-cta-group">
+            <button id="btn-enter-armory" type="button" class="btn-splash-primary">
+              <span>ENTER WARRIOR ARMORY</span>
+              <small>CHOOSE WARRIOR &amp; WEAPON</small>
+            </button>
+            <button id="btn-splash-quickplay" type="button" class="btn-splash-secondary">
+              QUICK DUEL
+            </button>
+            <button id="btn-splash-controls" type="button" class="btn-splash-ghost">
+              CONTROLS
+            </button>
+          </div>
+          <div class="splash-prompt">PRESS ENTER OR CLICK TO ENTER THE ARENA</div>
+        </div>
+      </section>
+
+      <!-- 3D WARRIOR & WEAPON ARMORY SELECTION SCREEN -->
+      <section id="title-screen" class="screen-layer armory-screen hidden" aria-label="Warrior and Weapon Selection">
+        <!-- Top Armory Header Bar -->
+        <header class="armory-topbar">
+          <button
+            id="btn-logo-home"
+            type="button"
+            class="armory-brand-btn"
+            aria-label="KAGEBLADE — Return to Title Screen"
+          >
+            <img
+              src="./images/kageblade-logo.png"
+              alt="KAGEBLADE"
+              class="armory-logo-img"
+            />
+            <span class="armory-sub">WARRIOR ARMORY</span>
+          </button>
+
+          <div class="armory-center-bar">
+            <div class="slot-tabs" role="tablist" aria-label="Customize Fighter Slot">
+              <button
+                id="tab-slot-p1"
+                type="button"
+                role="tab"
+                class="slot-tab"
+                aria-selected="true"
+                data-slot="1"
+              >
+                YOUR WARRIOR <span id="tab-p1-badge" class="tab-badge">AKANE</span>
+              </button>
+              <button
+                id="tab-slot-p2"
+                type="button"
+                role="tab"
+                class="slot-tab"
+                aria-selected="false"
+                data-slot="2"
+              >
+                OPPONENT <span id="tab-p2-badge" class="tab-badge">KURO</span>
+              </button>
+            </div>
+            <div class="active-hero-banner" aria-live="polite">
+              <span class="banner-kicker">SELECTED</span>
+              <strong id="armory-hero-name">AKANE</strong>
+              <span id="armory-hero-role" class="banner-role">Azure Kasa Ronin</span>
+            </div>
+          </div>
+
+          <div class="armory-top-controls">
+            <div class="mini-selector">
+              <span class="mini-label">ARENA</span>
+              <div id="arena-selector" class="mini-pills" role="group" aria-label="Select Arena"></div>
+            </div>
+            <div class="mini-selector">
+              <span class="mini-label">AI</span>
+              <div id="difficulty-selector" class="mini-pills" role="group" aria-label="Select AI Difficulty"></div>
+            </div>
+            <button id="btn-open-controls" type="button" class="btn-ghost compact-ghost">CONTROLS</button>
+            <button id="btn-title-music" type="button" class="btn-ghost compact-ghost">BGM: ON</button>
+            <button id="btn-title-mute" type="button" class="btn-ghost compact-ghost">AUDIO: ON</button>
+          </div>
+        </header>
+
+        <!-- 3-Column Armory Stage: Left Roster | Center Live 3D Pedestal | Right Weapon Armory & Stats -->
+        <main class="armory-stage">
+          <!-- LEFT PANEL: WARRIOR ROSTER -->
+          <aside class="armory-panel armory-left" aria-label="Warrior Roster">
+            <div class="panel-header">
+              <h2 class="panel-title">SELECT WARRIOR</h2>
+              <span id="armory-slot-label" class="slot-chip">P1 LOADOUT</span>
+            </div>
+
+            <!-- Featured Warrior Card -->
+            <div id="featured-warrior-card" class="featured-card"></div>
+
+            <!-- 6-Warrior Select Grid -->
+            <div id="warrior-grid" class="warrior-grid" role="group" aria-label="Available Warriors"></div>
+
+            <!-- Bottom PREV / NEXT + Custom Import -->
+            <div class="left-footer">
+              <div class="cycle-row">
+                <button id="btn-prev-warrior" type="button" class="btn-cycle" aria-label="Previous Warrior">
+                  ◀ PREV
+                </button>
+                <button id="btn-next-warrior" type="button" class="btn-cycle" aria-label="Next Warrior">
+                  NEXT ▶
+                </button>
+              </div>
+              <label class="btn-ghost file-upload-btn full-upload" title="Import any custom .glb or .vrm 3D model for the active slot">
+                <span>IMPORT CUSTOM .GLB / .VRM</span>
+                <input id="input-custom-active" type="file" accept=".glb,.gltf,.vrm" hidden />
+              </label>
+            </div>
+          </aside>
+
+          <!-- CENTER OPEN 3D PEDESTAL STAGE -->
+          <div class="armory-center">
+            <div
+              id="armory-viewport-drag"
+              class="viewport-drag-zone"
+              title="Drag left or right to rotate warrior 360 degrees"
+              aria-label="Interactive 3D Warrior Pedestal — drag to rotate"
+            >
+              <div class="rotate-hint" aria-hidden="true">⇄ DRAG TO ROTATE 360°</div>
+            </div>
+
+            <div class="match-mode-bar" role="group" aria-label="Select Game Mode">
+              <button type="button" class="mode-chip active" data-mode="ai" aria-pressed="true">
+                DUEL VS AI
+              </button>
+              <button type="button" class="mode-chip" data-mode="versus" aria-pressed="false">
+                2P LOCAL VERSUS
+              </button>
+              <button type="button" class="mode-chip" data-mode="practice" aria-pressed="false">
+                PRACTICE DOJO
+              </button>
+            </div>
+          </div>
+
+          <!-- RIGHT PANEL: WEAPON ARMORY, CIRCULAR STAT RINGS & PLAY CTA -->
+          <aside class="armory-panel armory-right" aria-label="Weapon Armory and Stats">
+            <div class="panel-header">
+              <h2 class="panel-title">SELECT WEAPON</h2>
+              <span id="equipped-weapon-tag" class="weapon-tag">GLAIVE</span>
+            </div>
+
+            <!-- 5 Selectable Weapons (Live 3D Swap in Fist!) -->
+            <div id="weapon-list" class="weapon-list" role="group" aria-label="Available Weapons"></div>
+
+            <!-- 4 Glowing Circular Stat Rings (Power / Speed / Reach / Shadow) -->
+            <div class="stats-section">
+              <div class="stats-title-row">
+                <span class="mini-label">COMBAT ATTRIBUTES</span>
+                <span id="weapon-desc-inline" class="weapon-desc-mini"></span>
+              </div>
+              <div id="stat-rings" class="stat-rings"></div>
+            </div>
+
+            <!-- Primary PLAY CTA -->
+            <div class="play-cta-wrap">
+              <div id="matchup-summary" class="matchup-summary"></div>
+              <button id="btn-play-match" type="button" class="btn-play-hero">
+                <span class="play-main">PLAY DUEL</span>
+                <small id="btn-play-sub">BEST OF 3 · SHADOW AI</small>
+              </button>
+            </div>
+          </aside>
+        </main>
+      </section>
+
+      <!-- COMBAT HUD -->
+      <section id="combat-hud" class="screen-layer hidden" aria-label="Match HUD">
+        <header class="hud-top">
+          <!-- Player 1 Meter (Shadow Fight 4 inspired) -->
+          <div class="fighter-hud p1">
+            <div class="fighter-header">
+              <div class="fighter-identity">
+                <div id="p1-shadow-crest" class="shadow-crest" aria-hidden="true">
+                  <span></span><span></span><span></span><span></span>
+                </div>
+                <div id="p1-rounds" class="round-pips" aria-label="Player 1 Rounds Won">
+                  <span class="pip"></span>
+                  <span class="pip"></span>
+                </div>
+                <span id="p1-name" class="fighter-name">AKANE</span>
+                <span id="p1-title" class="fighter-role">Azure Glaive</span>
+              </div>
+              <span id="p1-hp-num" class="hp-numeric">3320 / 3320</span>
+            </div>
+            <div class="hp-frame">
+              <div id="p1-hp-trail" class="hp-trail"></div>
+              <div id="p1-hp-fill" class="hp-fill"></div>
+            </div>
+            <div class="sub-bars">
+              <div class="shadow-frame">
+                <div id="p1-shadow-fill" class="shadow-fill"></div>
+                <span id="p1-shadow-label" class="shadow-tag">SHADOW</span>
+              </div>
+              <div class="guard-frame" title="Guard Stability">
+                <div id="p1-guard-fill" class="guard-fill"></div>
+              </div>
+            </div>
+            <div id="p1-callout" class="callout"></div>
+          </div>
+
+          <!-- Center Clock & Round -->
+          <div class="hud-center">
+            <div id="hud-round" class="round-badge">ROUND 1</div>
+            <div id="hud-timer" class="timer-value">99</div>
+            <div class="hud-mini-actions">
+              <button id="btn-hud-pause" type="button" class="icon-btn" title="Pause (Esc)">
+                PAUSE
+              </button>
+              <button id="btn-hud-music" type="button" class="icon-btn" title="Toggle Background Music">
+                BGM
+              </button>
+              <button id="btn-hud-mute" type="button" class="icon-btn" title="Toggle All Audio">
+                SFX
+              </button>
+            </div>
+          </div>
+
+          <!-- Player 2 Meter -->
+          <div class="fighter-hud p2">
+            <div class="fighter-header">
+              <span id="p2-hp-num" class="hp-numeric">3480 / 3480</span>
+              <div class="fighter-identity right">
+                <span id="p2-title" class="fighter-role">Iron Vanguard</span>
+                <span id="p2-name" class="fighter-name">KURO</span>
+                <div id="p2-rounds" class="round-pips" aria-label="Player 2 Rounds Won">
+                  <span class="pip"></span>
+                  <span class="pip"></span>
+                </div>
+                <div id="p2-shadow-crest" class="shadow-crest" aria-hidden="true">
+                  <span></span><span></span><span></span><span></span>
+                </div>
+              </div>
+            </div>
+            <div class="hp-frame">
+              <div id="p2-hp-trail" class="hp-trail"></div>
+              <div id="p2-hp-fill" class="hp-fill"></div>
+            </div>
+            <div class="sub-bars">
+              <div class="guard-frame" title="Guard Stability">
+                <div id="p2-guard-fill" class="guard-fill"></div>
+              </div>
+              <div class="shadow-frame">
+                <div id="p2-shadow-fill" class="shadow-fill"></div>
+                <span id="p2-shadow-label" class="shadow-tag">SHADOW</span>
+              </div>
+            </div>
+            <div id="p2-callout" class="callout"></div>
+          </div>
+        </header>
+
+        <!-- Center Round / KO Banner -->
+        <div id="center-banner" class="center-banner hidden" aria-live="polite">
+          <div id="banner-text" class="banner-text"></div>
+          <div id="banner-subtext" class="banner-subtext"></div>
+        </div>
+
+        <!-- Post-Match Action Bar -->
+        <div id="match-over-bar" class="match-over-bar hidden">
+          <button id="btn-rematch" type="button" class="btn-primary compact">REMATCH</button>
+          <button id="btn-back-title" type="button" class="btn-secondary">WARRIOR SELECT</button>
+        </div>
+
+        <!-- Subtle Bottom Controls Hint -->
+        <footer id="controls-strip" class="controls-strip">
+          <span><kbd>A</kbd><kbd>D</kbd> Move</span>
+          <span><kbd>W</kbd> Jump</span>
+          <span><kbd>J</kbd> Slash Combo</span>
+          <span><kbd>K</kbd> Heavy Cleave</span>
+          <span><kbd>L</kbd> Kick</span>
+          <span><kbd>Space</kbd> Block / Parry</span>
+          <span><kbd>E</kbd> Dash</span>
+          <span><kbd>Q</kbd> Shadow Form</span>
+        </footer>
+      </section>
+
+      <!-- NATIVE PAUSE MODAL DIALOG -->
+      <dialog id="pause-dialog" class="game-dialog" closedby="any" aria-labelledby="pause-title">
+        <div class="dialog-inner">
+          <img src="./images/kageblade-logo.png" alt="" class="dialog-logo-img" />
+          <div class="dialog-kicker">DUEL PAUSED</div>
+          <h1 id="pause-title" class="dialog-heading">STEEL AT REST</h1>
+          <form method="dialog" class="dialog-stack">
+            <button value="resume" class="btn-primary" autofocus>RESUME DUEL</button>
+            <button value="controls" class="btn-secondary">CONTROLS &amp; MOVE LIST</button>
+            <button value="rematch" class="btn-secondary">RESTART MATCH</button>
+            <button value="title" class="btn-ghost">RETURN TO TITLE</button>
+          </form>
+        </div>
+      </dialog>
+
+      <!-- NATIVE CONTROLS & MOVE LIST MODAL DIALOG -->
+      <dialog id="controls-dialog" class="game-dialog wide" closedby="any" aria-labelledby="controls-title">
+        <div class="dialog-inner">
+          <div class="dialog-kicker">MARTIAL CODEX</div>
+          <h1 id="controls-title" class="dialog-heading">CONTROLS &amp; TECHNIQUES</h1>
+
+          <div class="codex-grid">
+            <div class="codex-card">
+              <h2>PLAYER 1 (KEYBOARD)</h2>
+              <ul>
+                <li><span>Move / Jump / Crouch</span><b>A D · W · S</b></li>
+                <li><span>3-Hit Slash Combo</span><b>J / F (Tap x3)</b></li>
+                <li><span>Heavy Guard-Breaker</span><b>K / G</b></li>
+                <li><span>Low Sweep Kick</span><b>L / H</b></li>
+                <li><span>Block &amp; Perfect Parry</span><b>Space / I / Shift</b></li>
+                <li><span>Shadow Dash / Roll</span><b>E / U</b></li>
+                <li><span>Shadow Form &amp; Blink Slash</span><b>Q / O</b></li>
+              </ul>
+            </div>
+
+            <div class="codex-card">
+              <h2>PLAYER 2 (LOCAL 2P)</h2>
+              <ul>
+                <li><span>Move / Jump / Crouch</span><b>Arrow Keys</b></li>
+                <li><span>3-Hit Slash Combo</span><b>, or Num 1</b></li>
+                <li><span>Heavy Guard-Breaker</span><b>. or Num 2</b></li>
+                <li><span>Low Sweep Kick</span><b>/ or Num 3</b></li>
+                <li><span>Block &amp; Perfect Parry</span><b>Right Shift / Num 0</b></li>
+                <li><span>Shadow Dash / Roll</span><b>; or Num 4</b></li>
+                <li><span>Shadow Form &amp; Blink Slash</span><b>' or Num 5</b></li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="codex-tips">
+            <div><strong>PERFECT PARRY:</strong> Tap Block right before impact to stagger your opponent and surge Shadow Energy.</div>
+            <div><strong>SHADOW FORM:</strong> When your cyan bar hits 100%, press <kbd>Q</kbd> to eclipse the arena, then press <kbd>Q</kbd> again to unleash <em>Kage Blink Slash</em>.</div>
+            <div><strong>GAMEPAD SUPPORT:</strong> Plug in Xbox or PlayStation controllers — X/Y/B for attacks, LB to Block, RB to Dash, RT for Shadow Form.</div>
+          </div>
+
+          <form method="dialog" class="dialog-footer">
+            <button value="close" class="btn-primary compact" autofocus>CLOSE CODEX</button>
+          </form>
+        </div>
+      </dialog>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
+
