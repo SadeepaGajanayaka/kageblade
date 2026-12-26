@@ -14,9 +14,10 @@ import {
   WeaponType
 } from '../types';
 import { ARENAS } from '../data/arenas';
-import { FIGHTERS } from '../data/fighters';
+import { FIGHTER_LIST, FIGHTERS } from '../data/fighters';
 import { buildLoadoutProfile } from '../data/weapons';
 import { ArenaBuilder } from '../graphics/ArenaBuilder';
+import { preloadWarriorModels } from '../graphics/FighterRig';
 import { VfxManager } from '../graphics/VfxManager';
 import { FighterController } from '../combat/FighterController';
 import { AIController } from '../combat/AIController';
@@ -352,6 +353,8 @@ export class GameEngine {
     fighter.rig.loadModel(url, isVrm);
   }
 
+  private rosterPreloadTriggered = false;
+
   private rebuildFighters(): void {
     if (this.p1) this.p1.rig.dispose(this.scene);
     if (this.p2) this.p2.rig.dispose(this.scene);
@@ -359,7 +362,29 @@ export class GameEngine {
     const p2Profile = buildLoadoutProfile(FIGHTERS[this.settings.p2Id], this.settings.p2Weapon);
     this.p1 = new FighterController(1, p1Profile, this.scene, this.customModelUrls[1]);
     this.p2 = new FighterController(2, p2Profile, this.scene, this.customModelUrls[2]);
+
+    const handleRigUpdate = () => {
+      if (!this.rosterPreloadTriggered && this.p1.rig.isModelReady && this.p2.rig.isModelReady) {
+        this.rosterPreloadTriggered = true;
+        preloadWarriorModels(FIGHTER_LIST.map((f) => f.modelUrl));
+      }
+      this.emitHud();
+    };
+    this.p1.rig.onLoadUpdate = handleRigUpdate;
+    this.p2.rig.onLoadUpdate = handleRigUpdate;
     this.syncShowcaseVisibility();
+    this.emitHud();
+  }
+
+  public retryFailedModels(): void {
+    if (this.p1.rig.loadError) {
+      const url = this.customModelUrls[1] || this.p1.profile.modelUrl;
+      this.p1.rig.loadModel(url, url.toLowerCase().endsWith('.vrm'));
+    }
+    if (this.p2.rig.loadError) {
+      const url = this.customModelUrls[2] || this.p2.profile.modelUrl;
+      this.p2.rig.loadModel(url, url.toLowerCase().endsWith('.vrm'));
+    }
   }
 
   public enterTitleMode(): void {
@@ -544,6 +569,11 @@ export class GameEngine {
     this.phaseTimer += dt;
 
     if (this.phase === 'intro') {
+      // Wait cleanly for both 3D warriors to finish streaming before starting the ROUND countdown!
+      if (!this.p1.rig.isModelReady || !this.p2.rig.isModelReady) {
+        this.phaseTimer = 0;
+        return;
+      }
       const idle = this.input.sample(1, false);
       void idle;
       const blank1 = this.ai1.compute(0, this.p1, this.p2, 'apprentice');
@@ -575,6 +605,9 @@ export class GameEngine {
     }
 
     if (this.phase === 'fighting') {
+      if (!this.p1.rig.isModelReady || !this.p2.rig.isModelReady) {
+        return;
+      }
       const isPractice = this.settings.mode === 'practice';
       const allowArrowsP1 = this.settings.mode !== 'versus';
       const p1Input = this.input.sample(1, allowArrowsP1);
@@ -735,6 +768,10 @@ export class GameEngine {
   }
 
   private emitHud(): void {
+    const activePreview = this.previewSlot === 1 ? this.p1 : this.p2;
+    const duelReady = this.p1.rig.isModelReady && this.p2.rig.isModelReady;
+    const duelProgress = Math.round((this.p1.rig.loadProgress + this.p2.rig.loadProgress) * 0.5);
+
     this.onHudUpdate({
       phase: this.phase,
       round: this.round,
@@ -744,7 +781,15 @@ export class GameEngine {
       bannerText: this.bannerText,
       bannerSubtext: this.bannerSubtext,
       bannerTone: this.bannerTone,
-      winnerSlot: this.winnerSlot
+      winnerSlot: this.winnerSlot,
+      loading: {
+        previewReady: activePreview.rig.isModelReady,
+        previewProgress: activePreview.rig.loadProgress,
+        previewName: activePreview.profile.name,
+        previewError: activePreview.rig.loadError,
+        duelReady,
+        duelProgress
+      }
     });
   }
 

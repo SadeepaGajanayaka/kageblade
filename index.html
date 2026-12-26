@@ -51,7 +51,9 @@
               CONTROLS
             </button>
           </div>
-          <div class="splash-prompt">PRESS ENTER OR CLICK TO ENTER THE ARENA</div>
+          <div id="splash-prompt" class="splash-prompt" role="status" aria-live="polite">
+            FORGING 3D WARRIORS… 0%
+          </div>
         </div>
       </section>
 
@@ -158,7 +160,26 @@
               title="Drag left or right to rotate warrior 360 degrees"
               aria-label="Interactive 3D Warrior Pedestal — drag to rotate"
             >
-              <div class="rotate-hint" aria-hidden="true">⇄ DRAG TO ROTATE 360°</div>
+              <!-- Accessible Pedestal 3D Model Loader -->
+              <div id="pedestal-loader" class="pedestal-loader">
+                <progress class="kb-spinner" aria-label="Loading 3D warrior model"></progress>
+                <div class="loader-copy">
+                  <span id="pedestal-load-label" class="loader-title" role="status" aria-live="polite">
+                    SUMMONING WARRIOR… 0%
+                  </span>
+                  <progress
+                    id="pedestal-load-bar"
+                    class="kb-progress"
+                    max="100"
+                    value="0"
+                    aria-labelledby="pedestal-load-label"
+                  ></progress>
+                </div>
+                <button id="btn-retry-model" type="button" class="btn-ghost compact-ghost hidden">
+                  RETRY LOAD
+                </button>
+              </div>
+              <div id="rotate-hint" class="rotate-hint hidden" aria-hidden="true">⇄ DRAG TO ROTATE 360°</div>
             </div>
 
             <div class="match-mode-bar" role="group" aria-label="Select Game Mode">
@@ -204,6 +225,27 @@
           </aside>
         </main>
       </section>
+
+      <!-- FULL-SCREEN ARENA 3D MODEL LOADER (shown if a duel starts before both 3D warriors finish streaming) -->
+      <div id="arena-loader" class="arena-loader hidden">
+        <div class="arena-loader-card">
+          <img src="./images/kageblade-logo.png" alt="KAGEBLADE" class="loader-logo" />
+          <progress class="kb-spinner kb-spinner-lg" aria-label="Loading 3D arena fighters"></progress>
+          <span id="arena-load-label" class="loader-title" role="status" aria-live="polite">
+            SUMMONING WARRIORS… 0%
+          </span>
+          <progress
+            id="arena-load-bar"
+            class="kb-progress kb-progress-lg"
+            max="100"
+            value="0"
+            aria-labelledby="arena-load-label"
+          ></progress>
+          <button id="btn-arena-retry" type="button" class="btn-ghost compact-ghost hidden">
+            RETRY LOAD
+          </button>
+        </div>
+      </div>
 
       <!-- COMBAT HUD -->
       <section id="combat-hud" class="screen-layer hidden" aria-label="Match HUD">

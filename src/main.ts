@@ -45,6 +45,18 @@ const btnTitleMute = document.getElementById('btn-title-mute')!;
 const btnHudMusic = document.getElementById('btn-hud-music')!;
 const btnHudMute = document.getElementById('btn-hud-mute')!;
 
+// 3D Model Loading Overlay DOM references (must initialize before new GameEngine!)
+const splashPromptEl = document.getElementById('splash-prompt')!;
+const pedestalLoaderEl = document.getElementById('pedestal-loader')!;
+const pedestalLoadLabel = document.getElementById('pedestal-load-label')!;
+const pedestalLoadBar = document.getElementById('pedestal-load-bar') as HTMLProgressElement;
+const btnRetryModel = document.getElementById('btn-retry-model') as HTMLButtonElement;
+const rotateHintEl = document.getElementById('rotate-hint')!;
+const arenaLoaderEl = document.getElementById('arena-loader')!;
+const arenaLoadLabel = document.getElementById('arena-load-label')!;
+const arenaLoadBar = document.getElementById('arena-load-bar') as HTMLProgressElement;
+const btnArenaRetry = document.getElementById('btn-arena-retry') as HTMLButtonElement;
+
 const DIFFICULTIES: { id: Difficulty; label: string }[] = [
   { id: 'apprentice', label: 'Apprentice' },
   { id: 'ronin', label: 'Ronin' },
@@ -327,9 +339,41 @@ function updateFighterHud(prefix: 'p1' | 'p2', data: FighterHudData): void {
 
 function renderHud(state: HudState): void {
   const onTitle = state.phase === 'title';
+  const load = state.loading;
+
   splashScreen.classList.toggle('hidden', !onTitle || !onSplash);
   titleScreen.classList.toggle('hidden', !onTitle || onSplash);
   combatHud.classList.toggle('hidden', onTitle);
+
+  // Sync Splash Screen background warm-up status
+  if (load.duelReady) {
+    splashPromptEl.textContent = 'PRESS ENTER OR CLICK TO ENTER THE ARENA';
+  } else {
+    splashPromptEl.textContent = `FORGING 3D WARRIORS… ${load.duelProgress}%`;
+  }
+
+  // Sync Armory Pedestal Loader (visible whenever the previewed warrior's 3D .glb is still downloading)
+  const showPedestalLoader = onTitle && !load.previewReady;
+  pedestalLoaderEl.classList.toggle('hidden', !showPedestalLoader);
+  rotateHintEl.classList.toggle('hidden', !load.previewReady);
+  if (showPedestalLoader) {
+    pedestalLoadBar.value = load.previewProgress;
+    pedestalLoadLabel.textContent = load.previewError
+      ? `FAILED TO SUMMON ${load.previewName}`
+      : `SUMMONING ${load.previewName}… ${load.previewProgress}%`;
+    btnRetryModel.classList.toggle('hidden', !load.previewError);
+  }
+
+  // Sync Full-Screen Arena Loader (only shown if a match starts before both 3D warriors finish streaming)
+  const showArenaLoader = !onTitle && !load.duelReady;
+  arenaLoaderEl.classList.toggle('hidden', !showArenaLoader);
+  if (showArenaLoader) {
+    arenaLoadBar.value = load.duelProgress;
+    arenaLoadLabel.textContent = load.previewError
+      ? 'CONNECTION INTERRUPTED · RETRY'
+      : `SUMMONING WARRIORS… ${load.duelProgress}%`;
+    btnArenaRetry.classList.toggle('hidden', !load.previewError);
+  }
 
   if (onTitle) return;
 
@@ -514,6 +558,14 @@ btnHudMute.addEventListener('click', () => {
   engine.sound.toggleMute();
   syncMuteButtons();
 });
+
+const handleRetryModels = () => {
+  engine.sound.unlock();
+  engine.sound.playUiClick();
+  engine.retryFailedModels();
+};
+btnRetryModel.addEventListener('click', handleRetryModels);
+btnArenaRetry.addEventListener('click', handleRetryModels);
 
 document.getElementById('btn-hud-pause')!.addEventListener('click', openPauseMenu);
 document.getElementById('btn-rematch')!.addEventListener('click', () => {

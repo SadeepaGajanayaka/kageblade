@@ -181,6 +181,15 @@ export interface InputSnapshot {
   blockPressed: boolean;
 }
 
+export interface LoadingHudData {
+  previewReady: boolean;
+  previewProgress: number;
+  previewName: string;
+  previewError: boolean;
+  duelReady: boolean;
+  duelProgress: number;
+}
+
 export interface HudState {
   phase: MatchPhase;
   round: number;
@@ -191,6 +200,7 @@ export interface HudState {
   bannerSubtext: string;
   bannerTone: 'gold' | 'crimson' | 'shadow' | 'neutral';
   winnerSlot: 1 | 2 | null;
+  loading: LoadingHudData;
 }
 
 export interface FighterHudData {

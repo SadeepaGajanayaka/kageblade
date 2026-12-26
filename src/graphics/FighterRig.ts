@@ -68,6 +68,110 @@ interface TrackedMaterial {
 const sharedLoader = new GLTFLoader();
 sharedLoader.register((parser) => new VRMLoaderPlugin(parser));
 
+// In-memory binary cache for all downloaded .glb/.vrm files so switching warriors or rematching is INSTANT!
+const glbBufferCache = new Map<string, ArrayBuffer>();
+const glbInflight = new Map<string, Promise<ArrayBuffer>>();
+const glbProgressListeners = new Map<string, Set<(pct: number) => void>>();
+const glbLastProgress = new Map<string, number>();
+
+async function fetchGlbWithRetry(
+  url: string,
+  onProgress?: (pct: number) => void,
+  retries = 2
+): Promise<ArrayBuffer> {
+  const cached = glbBufferCache.get(url);
+  if (cached) {
+    onProgress?.(100);
+    return cached;
+  }
+
+  if (onProgress) {
+    let set = glbProgressListeners.get(url);
+    if (!set) {
+      set = new Set();
+      glbProgressListeners.set(url, set);
+    }
+    set.add(onProgress);
+    const prev = glbLastProgress.get(url);
+    if (prev !== undefined) onProgress(prev);
+  }
+
+  let promise = glbInflight.get(url);
+  if (!promise) {
+    promise = (async () => {
+      let lastErr: unknown;
+      for (let attempt = 0; attempt <= retries; attempt++) {
+        try {
+          const res = await fetch(url, { cache: 'force-cache' }).catch(() => fetch(url));
+          if (!res.ok) throw new Error(`HTTP ${res.status} loading ${url}`);
+
+          const total = Number(res.headers.get('content-length') || 0);
+          let buf: ArrayBuffer;
+
+          if (res.body && total > 0) {
+            const reader = res.body.getReader();
+            const chunks: Uint8Array[] = [];
+            let received = 0;
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              if (value) {
+                chunks.push(value);
+                received += value.byteLength;
+                const pct = Math.min(96, Math.round((received / total) * 96));
+                glbLastProgress.set(url, pct);
+                glbProgressListeners.get(url)?.forEach((fn) => fn(pct));
+              }
+            }
+            const merged = new Uint8Array(received);
+            let offset = 0;
+            for (const c of chunks) {
+              merged.set(c, offset);
+              offset += c.byteLength;
+            }
+            buf = merged.buffer;
+          } else {
+            buf = await res.arrayBuffer();
+          }
+
+          glbBufferCache.set(url, buf);
+          glbLastProgress.set(url, 100);
+          glbProgressListeners.get(url)?.forEach((fn) => fn(100));
+          glbInflight.delete(url);
+          glbProgressListeners.delete(url);
+          return buf;
+        } catch (err) {
+          lastErr = err;
+          if (attempt < retries) {
+            await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
+          }
+        }
+      }
+      glbInflight.delete(url);
+      glbProgressListeners.delete(url);
+      throw lastErr;
+    })();
+    glbInflight.set(url, promise);
+  }
+
+  return promise;
+}
+
+/** Gently warm the browser & RAM cache for the remaining roster models in the background */
+export function preloadWarriorModels(urls: string[]): void {
+  const queue = urls.filter((u) => !glbBufferCache.has(u) && !glbInflight.has(u));
+  const next = () => {
+    const url = queue.shift();
+    if (!url) return;
+    fetchGlbWithRetry(url, undefined, 1)
+      .catch(() => {})
+      .finally(() => {
+        setTimeout(next, 250);
+      });
+  };
+  setTimeout(next, 450);
+}
+
 const Q_RIGHT_DOWN = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI * 0.48);
 const Q_RIGHT_DOWN_INV = Q_RIGHT_DOWN.clone().invert();
 const Q_LEFT_DOWN = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -Math.PI * 0.48);
@@ -85,6 +189,12 @@ export class FighterRig {
   private trackedMats: TrackedMaterial[] = [];
   private modelScale = 1;
   private disposed = false;
+
+  // Live 3D model streaming / readiness state for UI loaders
+  public isModelReady = false;
+  public loadProgress = 0;
+  public loadError = false;
+  public onLoadUpdate?: () => void;
 
   // Dynamically calibrated rest-arm lowering quaternions (handles BOTH A-pose MPFB2 and T-pose Mixamo/VRM!)
   private rightDownQ = Q_RIGHT_DOWN.clone();
@@ -201,22 +311,69 @@ export class FighterRig {
 
   public loadModel(url: string, isVrm: boolean): void {
     const token = ++this.activeLoadToken;
-    sharedLoader.load(
-      url,
-      (gltf) => {
-        if (this.disposed || token !== this.activeLoadToken) return;
-        this.attachLoadedModel(
-          gltf.scene,
-          (gltf.userData?.vrm as VRM | undefined) ?? null,
-          isVrm,
-          gltf.animations || []
-        );
-      },
-      undefined,
-      (err) => {
-        console.error('Failed to load 3D character model:', url, err);
+    this.isModelReady = false;
+    this.loadError = false;
+    this.loadProgress = glbBufferCache.has(url) ? 96 : 4;
+    this.onLoadUpdate?.();
+
+    const finishGltf = (gltf: { scene: THREE.Group; userData?: Record<string, unknown>; animations?: THREE.AnimationClip[] }) => {
+      if (this.disposed || token !== this.activeLoadToken) return;
+      this.attachLoadedModel(
+        gltf.scene,
+        (gltf.userData?.vrm as VRM | undefined) ?? null,
+        isVrm,
+        gltf.animations || []
+      );
+      this.isModelReady = true;
+      this.loadProgress = 100;
+      this.loadError = false;
+      this.onLoadUpdate?.();
+    };
+
+    const failLoad = (err: unknown) => {
+      if (this.disposed || token !== this.activeLoadToken) return;
+      console.error('Failed to load 3D character model:', url, err);
+      this.loadError = true;
+      this.onLoadUpdate?.();
+    };
+
+    // Blob URLs (custom user imports) load directly via GLTFLoader; hosted models use our cached streaming fetcher!
+    if (url.startsWith('blob:')) {
+      sharedLoader.load(
+        url,
+        (gltf) => finishGltf(gltf),
+        (ev) => {
+          if (this.disposed || token !== this.activeLoadToken) return;
+          if (ev.total > 0) {
+            this.loadProgress = Math.min(96, Math.round((ev.loaded / ev.total) * 96));
+            this.onLoadUpdate?.();
+          }
+        },
+        failLoad
+      );
+      return;
+    }
+
+    fetchGlbWithRetry(url, (pct) => {
+      if (this.disposed || token !== this.activeLoadToken) return;
+      if (pct > this.loadProgress) {
+        this.loadProgress = Math.min(97, pct);
+        this.onLoadUpdate?.();
       }
-    );
+    })
+      .then((buffer) => {
+        if (this.disposed || token !== this.activeLoadToken) return;
+        this.loadProgress = 98;
+        this.onLoadUpdate?.();
+        // Copy buffer slice because GLTFLoader.parse may transfer/detach ArrayBuffers
+        sharedLoader.parse(
+          buffer.slice(0),
+          '',
+          (gltf) => finishGltf(gltf),
+          failLoad
+        );
+      })
+      .catch(failLoad);
   }
 
   public loadExternalAnimation(url: string, stateKey: string): void {
