@@ -1,0 +1,6 @@
+blender/
+concept-art/
+*.blend
+*.blend1
+node_modules/
+dist/
